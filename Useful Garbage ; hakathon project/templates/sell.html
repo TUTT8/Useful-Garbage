@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block title %}Sell Your Rubbish | Useful Garbage{% endblock %}{% block content %}
+<section class="form-wrap wide"><div class="panel"><h1>♻️ Recyclable Value Calculator</h1><p>Enter a material, weight and currency to see an illustrative estimate.</p><div class="notice">This is a learning demo. The scrap prices below are invented examples, NOT verified current prices. This site cannot send a collector or make payments.</div>
+<form id="calc"><label for="material">Recyclable material</label><select id="material" required>{% for name in prices %}<option value="{{ name }}">{{ name|capitalize }} · sample UGX {{ prices[name] }} / kg</option>{% endfor %}</select><label for="weight">Weight (kilograms)</label><input id="weight" type="number" min="0.01" max="100000" step="0.01" placeholder="e.g. 10" required><label for="currency">Display currency</label><select id="currency">{% for c in currencies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select><button class="btn full" type="submit">Calculate estimate</button></form><div class="result" id="result" aria-live="polite"></div>
+<hr><h2>Optional pickup-location preview</h2><p>Only share location with permission from a parent or trusted adult. It stays in this browser page and is not saved or sent to a collector.</p><button id="locate" class="btn secondary" type="button">Allow Location Preview</button><p class="result" id="location-result" aria-live="polite"></p><div class="notice">No actual pickup request or payment is possible yet. A real service would need verified collectors, agreed prices, customer support, privacy safeguards and secure payments.</div></div></section>
+<script>
+const form = document.getElementById('calc');
+form.addEventListener('submit', async (event) => {
+ event.preventDefault();
+ const result = document.getElementById('result');
+ result.textContent = 'Calculating…';
+ try {
+   const response = await fetch('{{ url_for("estimate") }}', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({material:document.getElementById('material').value,weight:document.getElementById('weight').value,currency:document.getElementById('currency').value})});
+   const data = await response.json();
+   if (!response.ok) throw new Error(data.error || 'Could not calculate');
+   result.textContent = `Sample estimate: ${data.converted_estimate.toLocaleString()} ${data.currency} (${data.ugx_estimate.toLocaleString()} UGX). Exchange rate: 1 UGX = ${data.exchange_rate} ${data.currency}. Rate updated: ${data.exchange_updated}. ${data.warning}`;
+ } catch (err) { result.textContent = err.message; }
+});
+document.getElementById('locate').addEventListener('click', () => {
+ const out = document.getElementById('location-result');
+ if (!navigator.geolocation) { out.textContent = 'Your browser does not support location.'; return; }
+ out.textContent = 'Your browser may now ask for location permission…';
+ navigator.geolocation.getCurrentPosition(
+    position => { out.textContent = `Location available for preview (rounded): ${position.coords.latitude.toFixed(2)}, ${position.coords.longitude.toFixed(2)}. Not sent anywhere.`; },
+    () => { out.textContent = 'Permission declined or location unavailable. You can still use the calculator.'; },
+    {enableHighAccuracy:false,timeout:10000,maximumAge:60000}
+ );
+});
+</script>
+{% endblock %}
